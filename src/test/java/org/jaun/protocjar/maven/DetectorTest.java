@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.os72.protocjar.maven;
+package org.jaun.protocjar.maven;
 
 import static org.junit.Assert.assertEquals;
 
 import java.util.Arrays;
 import java.util.Properties;
 
+import org.jaun.protocjar.maven.ProtocJarMojo;
 import org.junit.Test;
 
 import com.github.os72.protocjar.PlatformDetector;

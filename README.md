@@ -2,10 +2,10 @@ protoc-jar-maven-plugin
 =======================
 
 Protocol Buffers protobuf maven plugin - performs protobuf code generation using [protoc-jar](https://github.com/os72/protoc-jar) multi-platform executable protoc JAR.
-Available on Maven Central: https://repo.maven.apache.org/maven2/com/github/os72/protoc-jar-maven-plugin/3.11.4/
+Available on Maven Central: https://central.sonatype.com/artifact/org.jaun/protoc-jar-maven-plugin
 
-[![Maven Central](https://img.shields.io/badge/maven%20central-3.11.4-brightgreen.svg)](http://search.maven.org/#artifactdetails|com.github.os72|protoc-jar-maven-plugin|3.11.4|)
-[![Join the chat at https://gitter.im/os72/community](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/os72/community)
+[![Maven Central](https://img.shields.io/maven-central/v/org.jaun/protoc-jar-maven-plugin)](https://central.sonatype.com/artifact/org.jaun/protoc-jar-maven-plugin)
+[![GitHub issues](https://img.shields.io/github/issues/olijaun/protoc-jar-maven-plugin)](https://github.com/olijaun/protoc-jar-maven-plugin/issues)
 
 ---
 
@@ -37,14 +37,14 @@ Binaries
 
 #### Usage
 
-Documentation: see http://os72.github.io/protoc-jar-maven-plugin/, in particular [run-mojo](http://os72.github.io/protoc-jar-maven-plugin/run-mojo.html)
+Documentation: see http://olijaun.github.io/protoc-jar-maven-plugin/, in particular [run-mojo](http://olijaun.github.io/protoc-jar-maven-plugin/run-mojo.html)
 
 Sample usage - compile in main cycle into `target/generated-sources`, add generated sources to project, use default `protoc` version and default `src/main/protobuf` source folder:
 ```xml
 <plugin>
-	<groupId>com.github.os72</groupId>
+	<groupId>org.jaun</groupId>
 	<artifactId>protoc-jar-maven-plugin</artifactId>
-	<version>3.11.4</version>
+	<version>1.0.0</version>
 	<executions>
 		<execution>
 			<phase>generate-sources</phase>
@@ -59,9 +59,9 @@ Sample usage - compile in main cycle into `target/generated-sources`, add genera
 Sample usage - compile in main cycle into `target/generated-sources`, add generated sources to project, add all .proto sources to generated jar, include .proto files from direct maven dependencies, include additional imports:
 ```xml
 <plugin>
-	<groupId>com.github.os72</groupId>
+	<groupId>org.jaun</groupId>
 	<artifactId>protoc-jar-maven-plugin</artifactId>
-	<version>3.11.4</version>
+	<version>1.0.0</version>
 	<executions>
 		<execution>
 			<phase>generate-sources</phase>
@@ -86,9 +86,9 @@ Sample usage - compile in main cycle into `target/generated-sources`, add genera
 Sample usage - download protoc and plugin binaries from maven repo, multiple output targets (example: gRPC):
 ```xml
 <plugin>
-	<groupId>com.github.os72</groupId>
+	<groupId>org.jaun</groupId>
 	<artifactId>protoc-jar-maven-plugin</artifactId>
-	<version>3.11.4</version>
+	<version>1.0.0</version>
 	<executions>
 		<execution>
 			<phase>generate-sources</phase>
@@ -118,9 +118,9 @@ Sample usage - download protoc and plugin binaries from maven repo, multiple out
 Sample usage - javalite, multiple output targets:
 ```xml
 <plugin>
-	<groupId>com.github.os72</groupId>
+	<groupId>org.jaun</groupId>
 	<artifactId>protoc-jar-maven-plugin</artifactId>
-	<version>3.11.4</version>
+	<version>1.0.0</version>
 	<executions>
 		<execution>
 			<phase>generate-sources</phase>
@@ -150,9 +150,9 @@ Sample usage - javalite, multiple output targets:
 Sample usage - compile in test cycle, multiple output targets, don't alter project (`<addSources>: none`):
 ```xml
 <plugin>
-	<groupId>com.github.os72</groupId>
+	<groupId>org.jaun</groupId>
 	<artifactId>protoc-jar-maven-plugin</artifactId>
-	<version>3.11.4</version>
+	<version>1.0.0</version>
 	<executions>
 		<execution>
 			<phase>generate-test-sources</phase>
@@ -185,9 +185,9 @@ Sample usage - compile in test cycle, multiple output targets, don't alter proje
 Sample usage - generate java shaded for use with `protobuf-java-shaded-241`, don't alter project:
 ```xml
 <plugin>
-	<groupId>com.github.os72</groupId>
+	<groupId>org.jaun</groupId>
 	<artifactId>protoc-jar-maven-plugin</artifactId>
-	<version>3.11.4</version>
+	<version>1.0.0</version>
 	<executions>
 		<execution>
 			<phase>generate-sources</phase>
@@ -207,6 +207,16 @@ Sample usage - generate java shaded for use with `protobuf-java-shaded-241`, don
 	</executions>
 </plugin>
 ```
+
+#### Releasing
+
+Releases are published to Maven Central by the `release` GitHub Actions workflow when a tag `v<version>` matching the pom version is pushed:
+
+```
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+Required repository secrets: `CENTRAL_USERNAME`, `CENTRAL_PASSWORD` (Central Portal user token), `GPG_PRIVATE_KEY` (`gpg --armor --export-secret-keys <KEYID>`), `GPG_PASSPHRASE`. After the upload, publish the deployment at https://central.sonatype.com/publishing.
 
 #### Credits
 

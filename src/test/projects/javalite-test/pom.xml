@@ -22,8 +22,10 @@
   </developers>
 
   <properties>
-	<protobuf.version>3.10.0</protobuf.version>
-	<protoc.version>3.10.0</protoc.version>
+	<maven.compiler.source>1.8</maven.compiler.source>
+	<maven.compiler.target>1.8</maven.compiler.target>
+	<protobuf.version>3.25.5</protobuf.version>
+	<protoc.version>3.25.5</protoc.version>
   </properties>
 
   <dependencies>
@@ -38,7 +40,7 @@
   <build>
 	<plugins>
 		<plugin>
-			<groupId>com.github.os72</groupId>
+			<groupId>org.jaun</groupId>
 			<artifactId>protoc-jar-maven-plugin</artifactId>
 			<version>${it-plugin.version}</version>
 			<executions>
@@ -56,10 +58,6 @@
 						<outputTargets>
 							<outputTarget>
 								<type>java</type>
-								<outputOptions>lite</outputOptions>
-							</outputTarget>
-							<outputTarget>
-								<type>python</type>
 								<outputOptions>lite</outputOptions>
 							</outputTarget>
 						</outputTargets>

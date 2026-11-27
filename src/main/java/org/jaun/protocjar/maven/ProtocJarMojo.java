@@ -16,7 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.github.os72.protocjar.maven;
+package org.jaun.protocjar.maven;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -39,15 +39,20 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.filefilter.IOFileFilter;
 import org.apache.commons.io.filefilter.TrueFileFilter;
 import org.apache.commons.io.output.TeeOutputStream;
-import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.factory.ArtifactFactory;
-import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.artifact.resolver.ArtifactResolver;
-import org.apache.maven.artifact.versioning.VersionRange;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
+import javax.inject.Inject;
+import org.apache.maven.plugins.annotations.LifecyclePhase;
+import org.apache.maven.plugins.annotations.Mojo;
+import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.MavenProjectHelper;
+import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.RepositorySystemSession;
+import org.apache.maven.artifact.Artifact;
+import org.eclipse.aether.artifact.DefaultArtifact;
+import org.eclipse.aether.resolution.ArtifactRequest;
 import org.sonatype.plexus.build.incremental.BuildContext;
 
 import com.github.os72.protocjar.PlatformDetector;
@@ -56,75 +61,64 @@ import com.github.os72.protocjar.ProtocVersion;
 
 /**
  * Compiles .proto files using protoc-jar embedded protoc compiler. Also supports pre-installed protoc binary, and downloading binaries (protoc and protoc plugins) from maven repo
- * 
- * @goal run
- * @phase generate-sources
- * @requiresDependencyResolution
  */
+@Mojo(name = "run", defaultPhase = LifecyclePhase.GENERATE_SOURCES, requiresDependencyResolution = ResolutionScope.RUNTIME, threadSafe = true)
 public class ProtocJarMojo extends AbstractMojo
 {
 	private static final String DEFAULT_INPUT_DIR = "/src/main/protobuf/".replace('/', File.separatorChar);
 
 	/**
 	 * Specifies the protoc version (default: latest version).
-	 * 
-	 * @parameter property="protocVersion"
 	 */
+	@Parameter(property = "protocVersion")
 	private String protocVersion;
 
 	/**
 	 * If "true", skip code generation when .proto input files appear unchanged since last compilation.
-	 * 
-	 * @parameter property="optimizeCodegen" default-value="true"
 	 */
+	@Parameter(property = "optimizeCodegen", defaultValue = "true")
 	private boolean optimizeCodegen;
 
 	/**
 	 * Input directories that have *.proto files (or the configured extension).
 	 * If none specified then <b>src/main/protobuf</b> is used.
-	 * 
-	 * @parameter property="inputDirectories"
 	 */
+	@Parameter(property = "inputDirectories")
 	private File[] inputDirectories;
 
 	/**
 	 * This parameter lets you specify additional include paths to protoc.
-	 * 
-	 * @parameter property="includeDirectories"
 	 */
+	@Parameter(property = "includeDirectories")
 	private File[] includeDirectories;
 
 	/**
 	 * If "true", extract the included google.protobuf standard types and add them to protoc import path.
-	 * 
-	 * @parameter property="includeStdTypes" default-value="false"
 	 */
+	@Parameter(property = "includeStdTypes", defaultValue = "false")
 	private boolean includeStdTypes;
 
 	/**
 	 * Specifies whether to extract .proto files from Maven dependencies and add them to the protoc import path.
 	 * Options: "none" (do not extract any proto files), "direct" (extract only from direct dependencies),
 	 * "transitive" (extract from direct and transitive dependencies)
-	 *
-	 * @parameter property="includeMavenTypes" default-value="none"
 	 */
+	@Parameter(property = "includeMavenTypes", defaultValue = "none")
 	private String includeMavenTypes;
 
 	/**
 	 * Specifies whether to compile .proto files from Maven dependencies.
 	 * Options: "none" (do not extract any proto files), "direct" (compile only direct dependencies),
 	 * "transitive" (compile direct and transitive dependencies).
-	 *
-	 * @parameter property="compileMavenTypes" default-value="none"
 	 */
+	@Parameter(property = "compileMavenTypes", defaultValue = "none")
 	private String compileMavenTypes;
 
 	/**
 	 * Specifies whether to add the source .proto files found in inputDirectories/includeDirectories to the generated jar file.
 	 * Options: "all" (add all), "inputs" (add only from inputDirectories), "none" (default: "none")
-	 * 
-	 * @parameter property="addProtoSources" default-value="none"
 	 */
+	@Parameter(property = "addProtoSources", defaultValue = "none")
 	private String addProtoSources;
 
 	/**
@@ -132,9 +126,8 @@ public class ProtocJarMojo extends AbstractMojo
 	 * Options: "java",  "cpp", "python", "descriptor" (default: "java"); for proto3 also: "javanano", "csharp", "objc", "ruby", "js"
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 * 
-	 * @parameter property="type" default-value="java"
 	 */
+	@Parameter(property = "type", defaultValue = "java")
 	private String type;
 
 	/**
@@ -142,9 +135,8 @@ public class ProtocJarMojo extends AbstractMojo
 	 * Options: "main", "test", "none" (default: "main")
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 * 
-	 * @parameter property="addSources" default-value="main"
 	 */
+	@Parameter(property = "addSources", defaultValue = "main")
 	private String addSources;
 
 	/**
@@ -152,9 +144,8 @@ public class ProtocJarMojo extends AbstractMojo
 	 * Options: "true", "false" (default: "true")
 	 * <p>
 	 * Ignored when the {@code type} of {@code <outputTarget>} is not {@code descriptor}
-	 *
-	 * @parameter property="includeImports" default-value="true"
 	 */
+	@Parameter(property = "includeImports", defaultValue = "true")
 	private boolean includeImports;
 
 	/**
@@ -165,18 +156,16 @@ public class ProtocJarMojo extends AbstractMojo
 	 * important to preserve output folder contents
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 * 
-	 * @parameter property="cleanOutputFolder" default-value="false"
 	 */
+	@Parameter(property = "cleanOutputFolder", defaultValue = "false")
 	private boolean cleanOutputFolder;
 
 	/**
 	 * Path to the protoc plugin that generates code for the specified {@link #type}.
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 *
-	 * @parameter property="pluginPath"
 	 */
+	@Parameter(property = "pluginPath")
 	private String pluginPath;
 
 	/**
@@ -184,9 +173,8 @@ public class ProtocJarMojo extends AbstractMojo
 	 * Format: "groupId:artifactId:version" (eg, "io.grpc:protoc-gen-grpc-java:1.0.1")
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 *
-	 * @parameter property="pluginArtifact"
 	 */
+	@Parameter(property = "pluginArtifact")
 	private String pluginArtifact;
 
 	/**
@@ -196,9 +184,8 @@ public class ProtocJarMojo extends AbstractMojo
 	 * depending on the addSources parameter
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 * 
-	 * @parameter property="outputDirectory"
 	 */
+	@Parameter(property = "outputDirectory")
 	private File outputDirectory;
 
 	/**
@@ -208,23 +195,22 @@ public class ProtocJarMojo extends AbstractMojo
 	 * "${project.build.directory}/generated-test-sources/protobuf"
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 *
-	 * @parameter property="outputDirectorySuffix"
 	 */
+	@Parameter(property = "outputDirectorySuffix")
 	private String outputDirectorySuffix;
 
 	/**
 	 * Skip build. Can be used in conjunction with build-helper-maven-plugin's uptodate-property
 	 */
+	@Parameter(property = "protoc.skip", defaultValue = "false")
 	private boolean skip;
 
 	/**
 	 * Output options. Used for example with type "js" to create protoc argument --js_out=[OPTIONS]:output_dir
 	 * <p>
 	 * Ignored when {@code <outputTargets>} is given
-	 *
-	 * @parameter property="outputOptions"
 	 */
+	@Parameter(property = "outputOptions")
 	private String outputOptions;
 
 	/**
@@ -260,63 +246,57 @@ public class ProtocJarMojo extends AbstractMojo
 	 * <outputTargets>
 	 * }
 	 * </pre>
-	 * 
-	 * @parameter property="outputTargets"
 	 */
+	@Parameter(property = "outputTargets")
 	private OutputTarget[] outputTargets;
 
 	/**
 	 * Default extension for protobuf files
-	 * 
-	 * @parameter property="extension" default-value=".proto"
 	 */
+	@Parameter(property = "extension", defaultValue = ".proto")
 	private String extension;
 
 	/**
 	 * This parameter allows to use a protoc binary instead of the protoc-jar bundle
-	 * 
-	 * @parameter property="protocCommand"
 	 */
+	@Parameter(property = "protocCommand")
 	private String protocCommand;
 
 	/**
 	 * Maven artifact coordinates of the protoc binary to use
 	 * Format: "groupId:artifactId:version" (eg, "com.google.protobuf:protoc:3.1.0")
-	 *
-	 * @parameter property="protocArtifact"
 	 */
+	@Parameter(property = "protocArtifact")
 	private String protocArtifact;
 
 	/**
 	 * The Maven project.
-	 * 
-	 * @parameter property="project"
-	 * @readonly
-	 * @required
 	 */
+	@Parameter(defaultValue = "${project}", readonly = true, required = true)
 	private MavenProject project;
 
-	/** 
-	 * @parameter default-value="${localRepository}" 
-	 * @readonly
-	 * @required
+	/**
+	 * Build context for incremental build support.
 	 */
-	private ArtifactRepository localRepository;
-
-	/** 
-	 * @parameter default-value="${project.remoteArtifactRepositories}" 
-	 * @readonly
-	 * @required
-	 */
-	private List<ArtifactRepository> remoteRepositories;
-
-	/** @component */
+	@Inject
 	private BuildContext buildContext;
-	/** @component */
-	private ArtifactFactory artifactFactory;
-	/** @component */
-	private ArtifactResolver artifactResolver;
-	/** @component */
+
+	/**
+	 * Aether repository system used to resolve protoc and plugin artifacts.
+	 */
+	@Inject
+	private RepositorySystem repoSystem;
+
+	/**
+	 * The current repository session.
+	 */
+	@Parameter(defaultValue = "${repositorySystemSession}", readonly = true, required = true)
+	private RepositorySystemSession repoSession;
+
+	/**
+	 * Helper for attaching resources to the project.
+	 */
+	@Inject
 	protected MavenProjectHelper projectHelper;
 
 	private File tempRoot = null;
@@ -374,6 +354,7 @@ public class ProtocJarMojo extends AbstractMojo
 		File successFile = new File(project.getBuild().getDirectory(), "pjmp-success.txt");
 		try {
 			long oldestOutputFileTime = minFileTime(outputTargets);
+			setDefaultInputDirectories();
 			long newestInputFileTime = maxFileTime(inputDirectories);
 			if (successFile.exists() && newestInputFileTime < oldestOutputFileTime && !missingOutputDirectory) {
 				getLog().info("Skipping code generation, proto files appear unchanged since last compilation");
@@ -387,6 +368,13 @@ public class ProtocJarMojo extends AbstractMojo
 		}
 		catch (IOException e) {
 			throw new MojoExecutionException("File operation failed: " + successFile, e);
+		}
+	}
+
+	private void setDefaultInputDirectories() {
+		if (inputDirectories == null || inputDirectories.length == 0) {
+			File inputDir = new File(project.getBasedir().getAbsolutePath() + DEFAULT_INPUT_DIR);
+			inputDirectories = new File[] { inputDir };
 		}
 	}
 
@@ -413,10 +401,7 @@ public class ProtocJarMojo extends AbstractMojo
 			}
 		}
 		
-		if (inputDirectories == null || inputDirectories.length == 0) {
-			File inputDir = new File(project.getBasedir().getAbsolutePath() + DEFAULT_INPUT_DIR);
-			inputDirectories = new File[] { inputDir };
-		}
+		setDefaultInputDirectories();
 		
 		if (hasCompileMavenTypes()) {
 			try {
@@ -608,7 +593,7 @@ public class ProtocJarMojo extends AbstractMojo
 				FileUtils.cleanDirectory(f);
 			}
 			catch (IOException e) {
-				e.printStackTrace();
+				throw new MojoExecutionException("Error cleaning output directory " + f, e);
 			}
 		}
 	}
@@ -654,8 +639,8 @@ public class ProtocJarMojo extends AbstractMojo
 	}
 
 	private void addGeneratedSources(OutputTarget target) throws MojoExecutionException {
-		boolean mainAddSources = "main".endsWith(target.addSources);
-		boolean testAddSources = "test".endsWith(target.addSources);
+		boolean mainAddSources = "main".equals(target.addSources);
+		boolean testAddSources = "test".equals(target.addSources);
 		
 		if (mainAddSources) {
 			getLog().info("Adding generated sources (" + target.type + "): " + target.outputDirectory);
@@ -754,6 +739,7 @@ public class ProtocJarMojo extends AbstractMojo
 	}
 
 	private void populateIncludes(Collection<String> args) throws MojoExecutionException {
+		if (includeDirectories == null) return;
 		for (File include : includeDirectories) {
 			if (!include.exists()) throw new MojoExecutionException("Include path '" + include.getPath() + "' does not exist");
 			if (!include.isDirectory()) throw new MojoExecutionException("Include path '" + include.getPath() + "' is not a directory");
@@ -769,8 +755,9 @@ public class ProtocJarMojo extends AbstractMojo
 			
 			getLog().info("Resolving artifact: " + artifactSpec + ", platform: " + platform);
 			String[] as = parseArtifactSpec(artifactSpec, platform);
-			Artifact artifact = artifactFactory.createDependencyArtifact(as[0], as[1], VersionRange.createFromVersionSpec(as[2]), as[3], as[4], Artifact.SCOPE_RUNTIME);
-			artifactResolver.resolve(artifact, remoteRepositories, localRepository);
+			org.eclipse.aether.artifact.Artifact artifact = new DefaultArtifact(as[0], as[1], as[4], as[3], as[2]);
+			ArtifactRequest request = new ArtifactRequest(artifact, project.getRemoteProjectRepositories(), null);
+			artifact = repoSystem.resolveArtifact(repoSession, request).getArtifact();
 			
 			File tempFile = File.createTempFile(as[1], "."+as[3], dir);
 			copyFile(artifact.getFile(), tempFile);
@@ -804,13 +791,17 @@ public class ProtocJarMojo extends AbstractMojo
 	static long minFileTime(File current) {
 		if (!current.isDirectory()) return current.lastModified();
 		long minTime = Long.MAX_VALUE;
-		for (File entry: current.listFiles()) minTime = Math.min(minTime, minFileTime(entry));
+		File[] entries = current.listFiles();
+		if (entries == null) return minTime;
+		for (File entry: entries) minTime = Math.min(minTime, minFileTime(entry));
 		return minTime;
 	}
 	static long maxFileTime(File current) {
 		if (!current.isDirectory()) return current.lastModified();
 		long maxTime = Long.MIN_VALUE;
-		for (File entry: current.listFiles()) maxTime = Math.max(maxTime, maxFileTime(entry));
+		File[] entries = current.listFiles();
+		if (entries == null) return maxTime;
+		for (File entry: entries) maxTime = Math.max(maxTime, maxFileTime(entry));
 		return maxTime;
 	}
 
